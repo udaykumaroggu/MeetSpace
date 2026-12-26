@@ -1,0 +1,24 @@
+@base = http://127.0.0.1:8082
+
+### Application and database health
+GET {{base}}/actuator/health
+
+### Summary
+GET {{base}}/api/v1/summary
+
+### Rooms: search, filter, pagination and sorting
+GET {{base}}/api/v1/rooms?active=true&page=0&size=2&sort=name&direction=asc
+
+### Confirmed bookings
+GET {{base}}/api/v1/bookings?status=CONFIRMED&page=0&size=10&sort=startsAt
+
+### Error: invalid pagination parameter
+GET {{base}}/api/v1/bookings?size=101
+
+### Error: request validation
+POST {{base}}/api/v1/rooms
+Content-Type: application/json
+
+{"code":"x","name":"","location":"","capacity":0,"active":true}
+
+### Import the Postman collection for the complete create/retry/overlap/cancel workflow with dynamic timestamps.

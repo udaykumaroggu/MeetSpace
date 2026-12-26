@@ -1,0 +1,928 @@
+{
+  "info": {
+    "name": "MeetSpace REST API v1",
+    "description": "Run in order on local server port 8082. Creates isolated demonstration bookings and cancels them; keeps cancelled history and deactivates the demo room. Deletes a separate empty room. Runtime variables generate dates tomorrow and unique keys.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8082"
+    },
+    {
+      "key": "runId",
+      "value": ""
+    },
+    {
+      "key": "startsAt",
+      "value": ""
+    },
+    {
+      "key": "endsAt",
+      "value": ""
+    },
+    {
+      "key": "roomId",
+      "value": ""
+    },
+    {
+      "key": "bookingId",
+      "value": ""
+    },
+    {
+      "key": "replacementId",
+      "value": ""
+    },
+    {
+      "key": "emptyRoomId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Health and database status",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/actuator/health"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Request ID present\", () => pm.expect(pm.response.headers.has(\"X-Request-Id\")).to.be.true);",
+              "pm.test(\"Health UP\", () => pm.expect(pm.response.json().status).to.eql(\"UP\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Summary",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/v1/summary"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Request ID present\", () => pm.expect(pm.response.headers.has(\"X-Request-Id\")).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "List rooms with filters and pagination",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/v1/rooms?active=true&page=0&size=2&sort=name&direction=asc"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Request ID present\", () => pm.expect(pm.response.headers.has(\"X-Request-Id\")).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create test room",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/rooms",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"code\": \"DEMO-{{runId}}\",\n  \"name\": \"Demo Conference Room\",\n  \"location\": \"Test Floor\",\n  \"capacity\": 8,\n  \"active\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"runId\", Date.now().toString(36));",
+              "const start = new Date(Date.now() + 24 * 60 * 60 * 1000);",
+              "pm.collectionVariables.set(\"startsAt\", start.toISOString());",
+              "pm.collectionVariables.set(\"endsAt\", new Date(start.getTime() + 60 * 60 * 1000).toISOString());"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "pm.test(\"Request ID present\", () => pm.expect(pm.response.headers.has(\"X-Request-Id\")).to.be.true);",
+              "if (pm.response.code === 201) pm.collectionVariables.set(\"roomId\", String(pm.response.json().id));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read room",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/v1/rooms/{{roomId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Request ID present\", () => pm.expect(pm.response.headers.has(\"X-Request-Id\")).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Update room",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/rooms/{{roomId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"code\": \"DEMO-{{runId}}\",\n  \"name\": \"Demo Conference Room Updated\",\n  \"location\": \"Test Floor\",\n  \"capacity\": 8,\n  \"active\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Request ID present\", () => pm.expect(pm.response.headers.has(\"X-Request-Id\")).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Check availability",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/v1/rooms/{{roomId}}/availability?startsAt={{startsAt}}&endsAt={{endsAt}}&attendees=4"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Request ID present\", () => pm.expect(pm.response.headers.has(\"X-Request-Id\")).to.be.true);",
+              "pm.test(\"Room available\", () => pm.expect(pm.response.json().available).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create booking",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Idempotency-Key",
+            "value": "{{runId}}-booking"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/bookings",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"roomId\": {{roomId}},\n  \"bookerName\": \"Demo Booker\",\n  \"bookerEmail\": \"demo@example.com\",\n  \"purpose\": \"Team planning\",\n  \"attendees\": 4,\n  \"startsAt\": \"{{startsAt}}\",\n  \"endsAt\": \"{{endsAt}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "pm.test(\"Request ID present\", () => pm.expect(pm.response.headers.has(\"X-Request-Id\")).to.be.true);",
+              "if (pm.response.code === 201) pm.collectionVariables.set(\"bookingId\", String(pm.response.json().id));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Retry same key and body",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Idempotency-Key",
+            "value": "{{runId}}-booking"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/bookings",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"roomId\": {{roomId}},\n  \"bookerName\": \"Demo Booker\",\n  \"bookerEmail\": \"demo@example.com\",\n  \"purpose\": \"Team planning\",\n  \"attendees\": 4,\n  \"startsAt\": \"{{startsAt}}\",\n  \"endsAt\": \"{{endsAt}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Request ID present\", () => pm.expect(pm.response.headers.has(\"X-Request-Id\")).to.be.true);",
+              "pm.test(\"Replayed same booking\", () => pm.expect(String(pm.response.json().id)).to.eql(pm.collectionVariables.get(\"bookingId\")));",
+              "pm.test(\"Replay header\", () => pm.expect(pm.response.headers.get(\"Idempotency-Replayed\")).to.eql(\"true\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject different payload using same key",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Idempotency-Key",
+            "value": "{{runId}}-booking"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/bookings",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"roomId\": {{roomId}},\n  \"bookerName\": \"Demo Booker\",\n  \"bookerEmail\": \"demo@example.com\",\n  \"purpose\": \"Team planning\",\n  \"attendees\": 5,\n  \"startsAt\": \"{{startsAt}}\",\n  \"endsAt\": \"{{endsAt}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+              "pm.test(\"Request ID present\", () => pm.expect(pm.response.headers.has(\"X-Request-Id\")).to.be.true);",
+              "pm.test(\"Idempotency conflict\", () => pm.expect(pm.response.json().code).to.eql(\"IDEMPOTENCY_CONFLICT\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject another booking for overlapping slot",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Idempotency-Key",
+            "value": "{{runId}}-overlap"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/bookings",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"roomId\": {{roomId}},\n  \"bookerName\": \"Demo Booker\",\n  \"bookerEmail\": \"demo@example.com\",\n  \"purpose\": \"Team planning\",\n  \"attendees\": 4,\n  \"startsAt\": \"{{startsAt}}\",\n  \"endsAt\": \"{{endsAt}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+              "pm.test(\"Request ID present\", () => pm.expect(pm.response.headers.has(\"X-Request-Id\")).to.be.true);",
+              "pm.test(\"Overlap conflict\", () => pm.expect(pm.response.json().code).to.eql(\"BOOKING_OVERLAP\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject room capacity mismatch",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Idempotency-Key",
+            "value": "{{runId}}-capacity"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/bookings",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"roomId\": {{roomId}},\n  \"bookerName\": \"Demo Booker\",\n  \"bookerEmail\": \"demo@example.com\",\n  \"purpose\": \"Team planning\",\n  \"attendees\": 50,\n  \"startsAt\": \"{{startsAt}}\",\n  \"endsAt\": \"{{endsAt}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+              "pm.test(\"Request ID present\", () => pm.expect(pm.response.headers.has(\"X-Request-Id\")).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get booking",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/v1/bookings/{{bookingId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Request ID present\", () => pm.expect(pm.response.headers.has(\"X-Request-Id\")).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Filtered bookings",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/v1/bookings?roomId={{roomId}}&status=CONFIRMED&page=0&size=5&sort=startsAt&direction=asc"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Request ID present\", () => pm.expect(pm.response.headers.has(\"X-Request-Id\")).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Missing Idempotency-Key",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/bookings",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"roomId\": {{roomId}},\n  \"bookerName\": \"Demo Booker\",\n  \"bookerEmail\": \"demo@example.com\",\n  \"purpose\": \"Team planning\",\n  \"attendees\": 4,\n  \"startsAt\": \"{{startsAt}}\",\n  \"endsAt\": \"{{endsAt}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Request ID present\", () => pm.expect(pm.response.headers.has(\"X-Request-Id\")).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Invalid room body",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/rooms",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"code\": \"x\",\n  \"name\": \"\",\n  \"location\": \"\",\n  \"capacity\": 0,\n  \"active\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Request ID present\", () => pm.expect(pm.response.headers.has(\"X-Request-Id\")).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Invalid pagination",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/v1/bookings?size=101"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Request ID present\", () => pm.expect(pm.response.headers.has(\"X-Request-Id\")).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Wrong HTTP method",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/bookings",
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 405\", () => pm.response.to.have.status(405));",
+              "pm.test(\"Request ID present\", () => pm.expect(pm.response.headers.has(\"X-Request-Id\")).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Unsupported media type",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "text/plain"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/rooms",
+        "body": {
+          "mode": "raw",
+          "raw": "not json",
+          "options": {
+            "raw": {
+              "language": "text"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 415\", () => pm.response.to.have.status(415));",
+              "pm.test(\"Request ID present\", () => pm.expect(pm.response.headers.has(\"X-Request-Id\")).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cancel booking",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/bookings/{{bookingId}}/status",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"CANCELLED\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Request ID present\", () => pm.expect(pm.response.headers.has(\"X-Request-Id\")).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Repeat cancellation safely",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/bookings/{{bookingId}}/status",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"CANCELLED\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Request ID present\", () => pm.expect(pm.response.headers.has(\"X-Request-Id\")).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Check freed slot",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/v1/rooms/{{roomId}}/availability?startsAt={{startsAt}}&endsAt={{endsAt}}&attendees=4"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Request ID present\", () => pm.expect(pm.response.headers.has(\"X-Request-Id\")).to.be.true);",
+              "pm.test(\"Slot free\", () => pm.expect(pm.response.json().available).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create replacement booking",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Idempotency-Key",
+            "value": "{{runId}}-replacement"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/bookings",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"roomId\": {{roomId}},\n  \"bookerName\": \"Demo Booker\",\n  \"bookerEmail\": \"demo@example.com\",\n  \"purpose\": \"Team planning\",\n  \"attendees\": 4,\n  \"startsAt\": \"{{startsAt}}\",\n  \"endsAt\": \"{{endsAt}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "pm.test(\"Request ID present\", () => pm.expect(pm.response.headers.has(\"X-Request-Id\")).to.be.true);",
+              "if (pm.response.code === 201) pm.collectionVariables.set(\"replacementId\", String(pm.response.json().id));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cancel replacement booking",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/bookings/{{replacementId}}/status",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"CANCELLED\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Request ID present\", () => pm.expect(pm.response.headers.has(\"X-Request-Id\")).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject deletion of room with history",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/v1/rooms/{{roomId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+              "pm.test(\"Request ID present\", () => pm.expect(pm.response.headers.has(\"X-Request-Id\")).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Deactivate test room",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/rooms/{{roomId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"code\": \"DEMO-{{runId}}\",\n  \"name\": \"Demo Conference Room Updated\",\n  \"location\": \"Test Floor\",\n  \"capacity\": 8,\n  \"active\": false\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Request ID present\", () => pm.expect(pm.response.headers.has(\"X-Request-Id\")).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create empty room to demonstrate DELETE",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/rooms",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"code\": \"EMPTY-{{runId}}\",\n  \"name\": \"Empty test room\",\n  \"location\": \"Test Floor\",\n  \"capacity\": 8,\n  \"active\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "pm.test(\"Request ID present\", () => pm.expect(pm.response.headers.has(\"X-Request-Id\")).to.be.true);",
+              "if (pm.response.code === 201) pm.collectionVariables.set(\"emptyRoomId\", String(pm.response.json().id));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Delete unused room",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/v1/rooms/{{emptyRoomId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+              "pm.test(\"Request ID present\", () => pm.expect(pm.response.headers.has(\"X-Request-Id\")).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify room no longer exists",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/v1/rooms/{{emptyRoomId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+              "pm.test(\"Request ID present\", () => pm.expect(pm.response.headers.has(\"X-Request-Id\")).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Final summary",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/v1/summary"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Request ID present\", () => pm.expect(pm.response.headers.has(\"X-Request-Id\")).to.be.true);"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
